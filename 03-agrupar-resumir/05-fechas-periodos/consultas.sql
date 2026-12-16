@@ -1,0 +1,69 @@
+-- Ventas por mes, trimestre y día: agrupar-resumir
+-- Curso SQL para análisis de datos (CertiDevs).
+--
+-- En el curso las tablas se crean una sola vez en la lección "Instalar DuckDB".
+-- Aquí se crean al principio del fichero desde los CSV de datos/ (descárgalos
+-- con uv run python datos/descargar.py), para que este fichero se pueda ejecutar
+-- solo. Ejecútalo desde la raíz del repositorio:
+--
+--     duckdb -batch < 03-agrupar-resumir/05-fechas-periodos/consultas.sql
+--
+-- En el curso las consultas se escriben en consultas.sql dentro de la carpeta
+-- brujula, con la base brujula.duckdb abierta en la interfaz de DuckDB.
+
+CREATE OR REPLACE TABLE clientes AS FROM 'datos/clientes.csv';
+CREATE OR REPLACE TABLE productos AS FROM 'datos/productos.csv';
+CREATE OR REPLACE TABLE pedidos AS FROM 'datos/pedidos.csv';
+CREATE OR REPLACE TABLE lineas AS FROM 'datos/lineas_pedido.csv';
+CREATE OR REPLACE TABLE opiniones AS FROM 'datos/opiniones.csv';
+CREATE OR REPLACE TABLE ventas AS FROM 'datos/ventas.csv';
+
+SELECT
+    year(fecha) AS anio,
+    month(fecha) AS mes,
+    round(sum(importe), 2) AS importe,
+    count(DISTINCT pedido_id) AS pedidos
+FROM ventas
+GROUP BY ALL
+ORDER BY importe DESC
+LIMIT 5;
+
+SELECT
+    month(fecha) AS mes,
+    round(sum(importe), 2) AS importe
+FROM ventas
+GROUP BY ALL
+ORDER BY mes
+LIMIT 3;
+
+SELECT
+    month(fecha) AS mes,
+    round(sum(importe) FILTER (WHERE year(fecha) = 2024), 2) AS y2024,
+    round(sum(importe) FILTER (WHERE year(fecha) = 2025), 2) AS y2025
+FROM ventas
+GROUP BY ALL
+ORDER BY mes;
+
+SELECT
+    isodow(fecha) AS dia,
+    CASE isodow(fecha)
+        WHEN 1 THEN 'Lunes'
+        WHEN 2 THEN 'Martes'
+        WHEN 3 THEN 'Miércoles'
+        WHEN 4 THEN 'Jueves'
+        WHEN 5 THEN 'Viernes'
+        WHEN 6 THEN 'Sábado'
+        WHEN 7 THEN 'Domingo'
+    END AS nombre,
+    count(DISTINCT pedido_id) AS pedidos,
+    round(sum(importe), 2) AS importe
+FROM ventas
+GROUP BY ALL
+ORDER BY dia;
+
+SELECT
+    min(fecha) AS primera,
+    max(fecha) AS ultima,
+    date_diff('day', min(fecha), max(fecha)) AS dias,
+    date_trunc('month', max(fecha)) AS mes_final
+FROM ventas;

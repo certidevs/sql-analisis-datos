@@ -1,0 +1,38 @@
+# Entorno y metadatos de uv
+.venv/
+
+# Datos descargados: no se suben, se bajan con datos/descargar.py
+datos/*.zip
+datos/LEEME.txt
+
+# Ficheros que generan las consultas y los cuadernos
+*.csv
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.xlsx
+resultados/
+mensuales/
+ventas/
+informes/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Cuadernos: solo se suben sin ejecutar
+.ipynb_checkpoints/
+
+# Ficheros que generan los análisis
+*.png
+*.jpg
+*.pdf
+salidas/
+*.log
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store

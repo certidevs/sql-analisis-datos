@@ -1,0 +1,55 @@
+name: comprobar
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Instalar las bibliotecas
+        run: uv sync --group comprobacion
+
+      - name: Instalar DuckDB
+        run: |
+          uv tool install duckdb-cli
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          duckdb --version
+
+      - name: Descargar los datos de Brújula
+        run: uv run python datos/descargar.py
+
+      - name: Ejecutar las consultas SQL
+        run: |
+          while IFS= read -r consulta; do
+            echo "::group::$consulta"
+            duckdb -batch < "$consulta"
+            echo "::endgroup::"
+          done < <(find . -name '*.sql' -not -path './.venv/*' -not -path '*/postgresql/*' -not -path '*/practicas/*' | sort)
+
+      - name: Ejecutar el cuaderno
+        run: |
+          while IFS= read -r cuaderno; do
+            echo "::group::$cuaderno"
+            uv run jupyter nbconvert --to notebook --execute --stdout "$cuaderno" > /dev/null
+            echo "::endgroup::"
+          done < <(find . -name '*.ipynb' -not -path './.venv/*' -not -path '*/.ipynb_checkpoints/*' | sort)
+
+      - name: Comprobar las prácticas
+        run: |
+          while IFS= read -r practica; do
+            # Cada comprobador ejecuta la solución y compara sus resultados
+            # con los esperados; la plantilla se rellena a mano.
+            carpeta=$(dirname "$practica")
+            nombre=$(basename "${practica%.py}")
+            echo "::group::$practica"
+            uv run python "$practica" "$carpeta/soluciones/${nombre}_resuelta.sql"
+            echo "::endgroup::"
+          done < <(find . -path '*/practicas/practica_*.py' -not -path '*/soluciones/*' -not -path './.venv/*' | sort)

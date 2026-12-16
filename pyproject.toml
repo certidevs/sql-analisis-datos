@@ -1,0 +1,20 @@
+[project]
+name = "sql-analisis-datos"
+version = "0.1.0"
+description = "Código, datos y prácticas del curso SQL para análisis de datos de CertiDevs: consultas DuckDB lección a lección, con los datos de Brújula"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=1.3",
+    "ipykernel>=6.29",
+    "matplotlib>=3.9",
+    "pandas>=2.2",
+]
+
+[dependency-groups]
+comprobacion = [
+    "nbconvert>=7.16",
+]
+
+[tool.uv]
+# El repositorio no se instala como paquete: cada carpeta de lección se ejecuta tal cual
+package = false
