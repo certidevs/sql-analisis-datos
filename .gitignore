@@ -36,3 +36,5 @@ salidas/
 .vscode/
 .idea/
 .DS_Store
+# Pruebas
+.pytest_cache/

@@ -1,0 +1,22 @@
+# Las bases de datos que usan las lecciones de PostgreSQL.
+#
+#   docker compose up -d postgres
+#
+# Deja un servidor en localhost:5433, con el usuario y la base que esperan las
+# consultas. El módulo 08-sintaxis-avanzada y el 13-postgres-moderno son los
+# que las usan; el resto del repositorio trabaja con DuckDB y no necesita nada.
+
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: certidevs
+      POSTGRES_PASSWORD: certidevs
+      POSTGRES_DB: curso_sql
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U certidevs -d curso_sql"]
+      interval: 5s
+      timeout: 3s
+      retries: 12

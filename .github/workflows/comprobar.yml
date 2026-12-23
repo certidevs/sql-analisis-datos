@@ -8,6 +8,29 @@ on:
 jobs:
   comprobar:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: certidevs
+          POSTGRES_PASSWORD: certidevs
+          POSTGRES_DB: curso_sql
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U certidevs -d curso_sql"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: certidevs
+      PGPASSWORD: certidevs
+      PGDATABASE: curso_sql
+
     steps:
       - uses: actions/checkout@v4
 
@@ -26,15 +49,35 @@ jobs:
       - name: Descargar los datos de Brújula
         run: uv run python datos/descargar.py
 
-      - name: Ejecutar las consultas SQL
+      - name: Comprobar la estructura del repositorio
+        run: uv run python comprobar_estructura.py
+
+      - name: Ejecutar las consultas SQL de DuckDB
         run: |
           while IFS= read -r consulta; do
             echo "::group::$consulta"
             duckdb -batch < "$consulta"
             echo "::endgroup::"
-          done < <(find . -name '*.sql' -not -path './.venv/*' -not -path '*/postgresql/*' -not -path '*/practicas/*' | sort)
+          done < <(find . -name '*.sql' -not -path './.venv/*' \
+                     -not -path '*/practicas/*' -not -path '*/postgresql/*' \
+                     -not -path './13-postgres-moderno/*' | sort)
 
-      - name: Ejecutar el cuaderno
+      - name: Ejecutar las consultas SQL de PostgreSQL
+        run: |
+          # Cada fichero se ejecuta en una base suya: varios crean tablas con
+          # el mismo nombre y así no se pisan.
+          numero=0
+          while IFS= read -r consulta; do
+            numero=$((numero + 1))
+            base="curso_sql_$numero"
+            echo "::group::$consulta"
+            psql -q -c "DROP DATABASE IF EXISTS $base" -c "CREATE DATABASE $base" < /dev/null
+            psql -v ON_ERROR_STOP=1 -d "$base" -f "$consulta" < /dev/null
+            echo "::endgroup::"
+          done < <(find . \( -path '*/postgresql/*.sql' -o -path './13-postgres-moderno/*' \
+                     -name '*.sql' \) -not -path './.venv/*' | sort)
+
+      - name: Ejecutar los cuadernos
         run: |
           while IFS= read -r cuaderno; do
             echo "::group::$cuaderno"
@@ -42,14 +85,25 @@ jobs:
             echo "::endgroup::"
           done < <(find . -name '*.ipynb' -not -path './.venv/*' -not -path '*/.ipynb_checkpoints/*' | sort)
 
+      - name: Comprobar los ejemplos de las chuletas
+        run: uv run python comprobar_chuletas.py
+
+      - name: Ejecutar las pruebas de las piezas
+        run: uv run pytest
+
       - name: Comprobar las prácticas
         run: |
           while IFS= read -r practica; do
-            # Cada comprobador ejecuta la solución y compara sus resultados
-            # con los esperados; la plantilla se rellena a mano.
             carpeta=$(dirname "$practica")
             nombre=$(basename "${practica%.py}")
             echo "::group::$practica"
+            # La solución debe pasar.
             uv run python "$practica" "$carpeta/soluciones/${nombre}_resuelta.sql"
+            # La plantilla, sin resolver, debe fallar con un mensaje claro.
+            if uv run python "$practica" > /tmp/salida.txt 2>&1; then
+              echo "La plantilla $practica pasó sin resolver: revisa el comprobador."
+              exit 1
+            fi
+            cat /tmp/salida.txt
             echo "::endgroup::"
           done < <(find . -path '*/practicas/practica_*.py' -not -path '*/soluciones/*' -not -path './.venv/*' | sort)
